@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Voice Bot Test</title>
+</head>
+<body>
+    <h1>Voice Bot Test</h1>
+    <input type="text" id="message" placeholder="Enter your question">
+    <button onclick="sendMessage()">Send</button>
+    <div id="response"></div>
+
+    <script>
+        const ws = new WebSocket('wss://09qoccj77c.execute-api.us-east-1.amazonaws.com/prod');
+        
+        ws.onopen = () => {
+            document.getElementById('response').innerHTML += '<p>✅ Connected to voice bot!</p>';
+        };
+        
+        ws.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            document.getElementById('response').innerHTML += `<p>🤖: ${data.response}</p>`;
+        };
+        
+        ws.onerror = (error) => {
+            document.getElementById('response').innerHTML += `<p>❌ Error: ${error}</p>`;
+        };
+        
+        function sendMessage() {
+            const message = document.getElementById('message').value;
+            ws.send(JSON.stringify({ action: 'sendmessage', message: message }));
+            document.getElementById('response').innerHTML += `<p>👤: ${message}</p>`;
+            document.getElementById('message').value = '';
+        }
+    </script>
+</body>
+</html>

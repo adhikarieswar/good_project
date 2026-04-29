@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>🎤 VOICE BOT</title>
+    <style>
+        body { font-family: Arial; text-align: center; background: #1a1a2e; color: white; padding: 50px; }
+        .mic-btn { background: #e94560; color: white; width: 200px; height: 200px; border-radius: 50%; border: none; font-size: 60px; cursor: pointer; margin: 20px; transition: 0.2s; }
+        .mic-btn:active { transform: scale(0.95); background: #ff0000; }
+        .recording { animation: pulse 1s infinite; background: #ff0000 !important; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
+        #status { padding: 15px; margin: 20px; border-radius: 10px; background: #16213e; }
+        .connected { color: #00ff00; }
+        .response-box { background: #16213e; padding: 20px; border-radius: 10px; margin-top: 20px; text-align: left; }
+        audio { width: 100%; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <h1>🎤 VOICE BOT</h1>
+    <p>Press and HOLD the button, SPEAK your question, then RELEASE</p>
+    
+    <button class="mic-btn" id="micBtn" onmousedown="startRecording()" onmouseup="stopRecording()" onmouseleave="stopRecording()">🎤</button>
+    
+    <div id="status">Connecting...</div>
+    <div id="responseBox" style="display:none;" class="response-box">
+        <div><strong>🤖 Bot:</strong> <span id="botText"></span></div>
+        <audio id="audioPlayer" controls></audio>
+    </div>
+
+    <script>
+        let mediaRecorder, audioChunks = [], ws;
+        
+        ws = new WebSocket('wss://vz4tgx1zu4.execute-api.us-east-1.amazonaws.com/prod');
+        ws.onopen = () => { document.getElementById('status').innerHTML = '✅ CONNECTED! Speak now...'; document.getElementById('status').className = 'connected'; };
+        ws.onmessage = (e) => {
+            let data = JSON.parse(e.data);
+            document.getElementById('botText').innerHTML = data.response || data.text;
+            if (data.audio) { 
+                let audio = new Audio('data:audio/mp3;base64,' + data.audio);
+                audio.play();
+            }
+            document.getElementById('responseBox').style.display = 'block';
+        };
+        
+        function startRecording() {
+            audioChunks = [];
+            navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+                mediaRecorder = new MediaRecorder(stream);
+                mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+                mediaRecorder.onstop = sendAudio;
+                mediaRecorder.start();
+                document.getElementById('micBtn').classList.add('recording');
+                document.getElementById('status').innerHTML = '🔴 RECORDING... Speak now! 🔴';
+            }).catch(() => alert('Microphone access denied'));
+        }
+        
+        function stopRecording() {
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                mediaRecorder.stop();
+                mediaRecorder.stream.getTracks().forEach(t => t.stop());
+                document.getElementById('micBtn').classList.remove('recording');
+                document.getElementById('status').innerHTML = '📤 Processing...';
+            }
+        }
+        
+        function sendAudio() {
+            let reader = new FileReader();
+            reader.onloadend = () => {
+                let base64Audio = reader.result.split(',')[1];
+                ws.send(JSON.stringify({ action: 'sendmessage', audio: base64Audio }));
+            };
+            reader.readAsDataURL(new Blob(audioChunks));
+        }
+    </script>
+</body>
+</html>

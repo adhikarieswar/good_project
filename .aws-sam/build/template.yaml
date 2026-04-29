@@ -1,0 +1,138 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Voice Bot Production with Polly TTS
+Parameters:
+  KnowledgeBaseId:
+    Type: String
+    Description: Bedrock Knowledge Base ID
+    Default: 5CPCTFUIKB
+Globals:
+  Function:
+    Runtime: python3.13
+    Timeout: 30
+    MemorySize: 512
+    Environment:
+      Variables:
+        SESSIONS_TABLE:
+          Ref: SessionsTable
+        KNOWLEDGE_BASE_ID:
+          Ref: KnowledgeBaseId
+Resources:
+  VoiceBotApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: voice-bot-api
+      ProtocolType: WEBSOCKET
+      RouteSelectionExpression: $request.body.action
+  VoiceBotFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: VoiceBotFunction
+      Handler: lambda_function.lambda_handler
+      Policies:
+      - Statement:
+        - Effect: Allow
+          Action:
+          - bedrock:InvokeModel
+          Resource: arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0
+        - Effect: Allow
+          Action:
+          - bedrock-agent:Retrieve
+          Resource:
+            Fn::Sub: arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:knowledge-base/${KnowledgeBaseId}
+        - Effect: Allow
+          Action:
+          - dynamodb:GetItem
+          - dynamodb:PutItem
+          - dynamodb:DeleteItem
+          - dynamodb:UpdateItem
+          Resource:
+            Fn::GetAtt:
+            - SessionsTable
+            - Arn
+        - Effect: Allow
+          Action:
+          - polly:SynthesizeSpeech
+          Resource: '*'
+    Metadata:
+      SamResourceId: VoiceBotFunction
+  VoiceBotIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId:
+        Ref: VoiceBotApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri:
+        Fn::GetAtt:
+        - VoiceBotFunction
+        - Arn
+      PayloadFormatVersion: 1.0
+  ConnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId:
+        Ref: VoiceBotApi
+      RouteKey: $connect
+      Target:
+        Fn::Sub: integrations/${VoiceBotIntegration}
+  DisconnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId:
+        Ref: VoiceBotApi
+      RouteKey: $disconnect
+      Target:
+        Fn::Sub: integrations/${VoiceBotIntegration}
+  DefaultRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId:
+        Ref: VoiceBotApi
+      RouteKey: $default
+      Target:
+        Fn::Sub: integrations/${VoiceBotIntegration}
+  LambdaPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName:
+        Ref: VoiceBotFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn:
+        Fn::Sub: arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${VoiceBotApi}/*
+  SessionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: VoiceBotSessions
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+      - AttributeName: connectionId
+        AttributeType: S
+      KeySchema:
+      - AttributeName: connectionId
+        KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+  VoiceBotDeployment:
+    Type: AWS::ApiGatewayV2::Deployment
+    DependsOn:
+    - ConnectRoute
+    - DisconnectRoute
+    - DefaultRoute
+    Properties:
+      ApiId:
+        Ref: VoiceBotApi
+  VoiceBotStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      StageName: prod
+      DeploymentId:
+        Ref: VoiceBotDeployment
+      ApiId:
+        Ref: VoiceBotApi
+Outputs:
+  WebSocketUrl:
+    Description: WebSocket URL for your voice bot
+    Value:
+      Fn::Sub: wss://${VoiceBotApi}.execute-api.${AWS::Region}.amazonaws.com/prod

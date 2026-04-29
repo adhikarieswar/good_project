@@ -1,0 +1,13 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "voice-bot-v8"
+resolve_s3 = true
+s3_prefix = "voice-bot-v8"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+parameter_overrides = "KnowledgeBaseId=\"5CPCTFUIKB\""
+image_repositories = []
+
+[default.global.parameters]
+region = "us-east-1"

@@ -1,0 +1,37 @@
+AWS CLOUD SERVICES AND GENERAL KNOWLEDGE
+
+AWS CLOUD SERVICES:
+
+What is Cloud Computing? On-demand delivery of IT resources over internet with pay-as-you-go pricing.
+
+AWS Global Infrastructure: 30+ regions worldwide. US East (N. Virginia) primary region. Mumbai (ap-south-1) primary for India. Singapore (ap-southeast-1) for Southeast Asia.
+
+Core AWS Services:
+
+Amazon EC2: Scalable virtual servers. Pay per hour or second. Various instance types.
+
+Amazon S3: Object storage with 99.999999999% durability. Ideal for backups, media, websites.
+
+AWS Lambda: Serverless compute. Run code without managing servers. Pay only for compute time.
+
+Amazon Bedrock: Fully managed service for foundation models. Access to Claude, Llama, Titan models. Supports RAG with knowledge bases.
+
+Amazon Lex: Build conversational interfaces using voice and text. Same technology as Alexa. Indian English voice available through Polly.
+
+Amazon Polly: Text-to-speech service. 60+ voices across 30+ languages.
+
+GENERAL KNOWLEDGE:
+
+India National Symbols: Flag tricolor, Anthem "Jana Gana Mana", Bird Peacock, Animal Royal Bengal Tiger, Flower Lotus, Capital New Delhi.
+
+Major Festivals: Diwali (October-November), Holi (March), Dussehra (September-October), Eid, Pongal/Sankranti (January), Ugadi (Telugu New Year March-April).
+
+Andhra Pradesh: Capital Amaravati (Visakhapatnam executive capital). Formed November 1, 1956. Major cities: Visakhapatnam, Vijayawada, Guntur, Kakinada, Tirupati. Language: Telugu. Known for Kuchipudi dance, Tirupati temple.
+
+Kakinada: Known as "Pensioner's Paradise". Famous places: Hope Island, Coringa Wildlife Sanctuary. Port: Kakinada Deep Water Port. Education: JNTUK. Economy: fishing, coconut, rice mills.
+
+World Geography: Largest continent Asia (44.6M sq km). Largest countries: Russia, Canada, China, USA, Brazil, Australia, India. Highest peak Mount Everest (8,849m). Longest river Nile (6,650km). Largest ocean Pacific.
+
+Solar System: Planets order: Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, Neptune. Earth 3rd from Sun, only known life-supporting planet.
+
+Science Facts: Speed of light 299,792 km/s. Sound speed 343 m/s in air. Gravity pulling force between objects with mass.

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Voice Bot - Speak to Me</title>
+    <style>
+        body { font-family: Arial; text-align: center; padding: 50px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .container { max-width: 800px; margin: 0 auto; background: white; border-radius: 20px; padding: 30px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
+        button { background: #4CAF50; color: white; padding: 30px; font-size: 24px; border: none; border-radius: 60px; cursor: pointer; margin: 20px; transition: 0.3s; }
+        button:active { transform: scale(0.95); background: #45a049; }
+        #response { margin-top: 30px; padding: 20px; background: #f0f0f0; border-radius: 10px; min-height: 100px; }
+        .status { color: #666; font-style: italic; }
+        audio { width: 100%; margin-top: 20px; }
+        h1 { color: #333; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎤 VOICE BOT</h1>
+        <p>Click the button below and speak your question</p>
+        
+        <button id="recordBtn" onmousedown="startRecording()" onmouseup="stopRecording()" onmouseleave="stopRecording()">
+            🎙️ HOLD TO SPEAK
+        </button>
+        
+        <div id="response">
+            <div class="status">Ready... Press and hold the button to speak</div>
+        </div>
+        <audio id="audioPlayer" controls style="display: none;"></audio>
+    </div>
+
+    <script>
+        let mediaRecorder;
+        let audioChunks = [];
+        let isRecording = false;
+        const ws = new WebSocket('wss://09qoccj77c.execute-api.us-east-1.amazonaws.com/prod');
+        
+        const responseDiv = document.getElementById('response');
+        const audioPlayer = document.getElementById('audioPlayer');
+        
+        ws.onopen = () => {
+            responseDiv.innerHTML = '<div class="status">✅ Connected! Press and hold to speak...</div>';
+        };
+        
+        ws.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            if (data.text) {
+                responseDiv.innerHTML = `<div><strong>🤖 Bot:</strong> ${data.text}</div>` +
+                                        `<div class="status">🔊 Speaking response...</div>`;
+                
+                if (data.audio) {
+                    const audioSrc = 'data:audio/mp3;base64,' + data.audio;
+                    audioPlayer.src = audioSrc;
+                    audioPlayer.style.display = 'block';
+                    audioPlayer.play();
+                }
+            }
+        };
+        
+        ws.onerror = () => {
+            responseDiv.innerHTML = '<div class="status">❌ Connection error. Refresh the page.</div>';
+        };
+        
+        function startRecording() {
+            audioChunks = [];
+            navigator.mediaDevices.getUserMedia({ audio: true })
+                .then(stream => {
+                    mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+                    mediaRecorder.ondataavailable = event => audioChunks.push(event.data);
+                    mediaRecorder.onstop = sendAudio;
+                    mediaRecorder.start();
+                    isRecording = true;
+                    responseDiv.innerHTML = '<div class="status">🎙️ Recording... Release to send</div>';
+                })
+                .catch(e => responseDiv.innerHTML = `<div class="status">❌ Microphone error: ${e.message}</div>`);
+        }
+        
+        function stopRecording() {
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                mediaRecorder.stop();
+                mediaRecorder.stream.getTracks().forEach(track => track.stop());
+                isRecording = false;
+                responseDiv.innerHTML = '<div class="status">🤔 Processing your question...</div>';
+            }
+        }
+        
+        async function sendAudio() {
+            const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+            const reader = new FileReader();
+            reader.onloadend = () => {
+                const base64Audio = reader.result.split(',')[1];
+                ws.send(JSON.stringify({ action: 'sendmessage', audio: base64Audio }));
+            };
+            reader.readAsDataURL(audioBlob);
+        }
+    </script>
+</body>
+</html>

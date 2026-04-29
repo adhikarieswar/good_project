@@ -1,0 +1,1 @@
+{"output":{"message":{"content":[{"text":"Hello, there, friend."}],"role":"assistant"}},"stopReason":"end_turn","usage":{"inputTokens":6,"outputTokens":7,"totalTokens":13,"cacheReadInputTokenCount":0,"cacheWriteInputTokenCount":0}}

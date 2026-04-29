@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Voice Assistant</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', sans-serif;
+            padding: 20px;
+        }
+        .container {
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(15px);
+            border-radius: 40px;
+            padding: 40px 30px;
+            text-align: center;
+            max-width: 500px;
+            width: 100%;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        h1 {
+            font-size: 2em;
+            background: linear-gradient(135deg, #fff, #a0a0ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .subtitle { color: rgba(255,255,255,0.6); margin: 10px 0 30px; font-size: 0.9em; }
+        .mic-button {
+            width: 140px;
+            height: 140px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #00b4db, #0083b0);
+            border: none;
+            cursor: pointer;
+            font-size: 60px;
+            color: white;
+            transition: all 0.3s ease;
+            margin: 20px auto;
+        }
+        .mic-button:hover { transform: scale(1.05); }
+        .mic-button.recording {
+            background: linear-gradient(135deg, #ff416c, #ff4b2b);
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+            100% { transform: scale(1); }
+        }
+        .status {
+            background: rgba(0,0,0,0.5);
+            padding: 12px 20px;
+            border-radius: 50px;
+            color: white;
+            font-size: 14px;
+            margin: 20px 0;
+        }
+        .response-area {
+            background: rgba(255,255,255,0.1);
+            border-radius: 20px;
+            padding: 20px;
+            margin-top: 20px;
+            display: none;
+            text-align: left;
+            border-left: 4px solid #00b4db;
+        }
+        .response-text { color: white; font-size: 15px; line-height: 1.5; }
+        .footer { margin-top: 25px; color: rgba(255,255,255,0.3); font-size: 11px; }
+        .loader {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 0.6s linear infinite;
+            margin-left: 8px;
+            vertical-align: middle;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎤 AI Voice Assistant</h1>
+        <div class="subtitle">Powered by Nova 2 + Knowledge Base</div>
+        <button class="mic-button" id="micBtn">🎤</button>
+        <div class="status" id="status">✨ Click microphone and speak</div>
+        <div class="response-area" id="responseArea">
+            <div class="response-text" id="responseText"></div>
+        </div>
+        <div class="footer">🎙️ Allow microphone | Answers from your documents</div>
+    </div>
+    <script>
+        const micBtn = document.getElementById('micBtn');
+        const statusDiv = document.getElementById('status');
+        const responseArea = document.getElementById('responseArea');
+        const responseText = document.getElementById('responseText');
+        
+        let recognition = null;
+        let isActive = false;
+        
+        const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+        
+        if (!SpeechRecognitionAPI) {
+            statusDiv.innerHTML = '❌ Please use Chrome browser';
+            micBtn.disabled = true;
+        } else {
+            statusDiv.innerHTML = '✅ Ready — Click microphone';
+        }
+        
+        const synth = window.speechSynthesis;
+        
+        // API call to your server
+        async function getAIResponse(question) {
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: question })
+                });
+                const data = await response.json();
+                return data.response;
+            } catch (error) {
+                console.error('API Error:', error);
+                return "Sorry, I'm having trouble connecting to the server. Make sure Python server is running.";
+            }
+        }
+        
+        function createRecognition() {
+            if (recognition) {
+                try { recognition.abort(); } catch(e) {}
+            }
+            
+            recognition = new SpeechRecognitionAPI();
+            recognition.continuous = false;
+            recognition.interimResults = false;
+            recognition.lang = 'en-US';
+            
+            recognition.onstart = () => {
+                isActive = true;
+                micBtn.classList.add('recording');
+                micBtn.innerHTML = '🔴';
+                statusDiv.innerHTML = '🎤 Listening... Speak now';
+                responseArea.style.display = 'none';
+            };
+            
+            recognition.onend = () => {
+                isActive = false;
+                micBtn.classList.remove('recording');
+                micBtn.innerHTML = '🎤';
+                micBtn.disabled = false;
+                if (statusDiv.innerHTML !== '🔊 Speaking...') {
+                    statusDiv.innerHTML = '✅ Click microphone to speak again';
+                }
+            };
+            
+            recognition.onresult = async (event) => {
+                const userText = event.results[0][0].transcript;
+                statusDiv.innerHTML = `🗣️ You said: "${userText}"`;
+                micBtn.disabled = true;
+                micBtn.innerHTML = '🤖';
+                
+                statusDiv.innerHTML = '🧠 AI is thinking <span class="loader"></span>';
+                
+                // Call your server API
+                const response = await getAIResponse(userText);
+                
+                responseArea.style.display = 'block';
+                responseText.innerHTML = response;
+                
+                await speakText(response);
+                
+                micBtn.disabled = false;
+                micBtn.innerHTML = '🎤';
+                statusDiv.innerHTML = '✅ Click microphone to speak again';
+            };
+            
+            recognition.onerror = (event) => {
+                console.log('Error:', event.error);
+                micBtn.disabled = false;
+                micBtn.classList.remove('recording');
+                micBtn.innerHTML = '🎤';
+                
+                if (event.error === 'not-allowed') {
+                    statusDiv.innerHTML = '❌ Microphone access denied. Click lock icon → Allow → Refresh.';
+                } else if (event.error === 'no-speech') {
+                    statusDiv.innerHTML = '❌ No speech detected. Click and speak clearly.';
+                } else {
+                    statusDiv.innerHTML = '✅ Click microphone and try again';
+                }
+            };
+        }
+        
+        function speakText(text) {
+            return new Promise((resolve) => {
+                if (synth.speaking) synth.cancel();
+                
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'en-US';
+                utterance.rate = 0.9;
+                
+                utterance.onstart = () => {
+                    statusDiv.innerHTML = '🔊 Speaking...';
+                };
+                utterance.onend = () => {
+                    resolve();
+                };
+                utterance.onerror = () => {
+                    resolve();
+                };
+                
+                synth.speak(utterance);
+            });
+        }
+        
+        micBtn.onclick = () => {
+            if (!SpeechRecognitionAPI) {
+                statusDiv.innerHTML = '❌ Chrome required';
+                return;
+            }
+            
+            if (micBtn.disabled) return;
+            
+            if (isActive) {
+                recognition.stop();
+            } else {
+                createRecognition();
+                recognition.start();
+            }
+        };
+        
+        createRecognition();
+    </script>
+</body>
+</html>
